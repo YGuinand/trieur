@@ -5,6 +5,7 @@
 const int potPin = 33;
 const int pwmPin = 27;
 const int SensPin = 26;
+const int ONOFFPin = 25;
 const int Bp2Pin = 0;
 const int Bp1Pin = 2;
 const int Bp0Pin = 12;
@@ -14,12 +15,14 @@ const int CNYpin = 36;
 
 void raz_balayeur();
 void aller(int position);
+void moteurONOFF(bool etat, bool sens, int vitesse);
 
 rgb_lcd lcd;
 
 int pot = 0;
 int rapCyc = 0;
-int sens = 0;
+bool mot_sens = true;
+int mot_on = 0;
 int Etat =0;
 int Bp2 = 0;
 int Bp1 = 0;
@@ -37,6 +40,7 @@ void setup() {
   encoder.setCount ( 0 );
   Serial.begin(115200);
   pinMode(SensPin, OUTPUT); // Configure la broche SensPin en sortie
+  pinMode(ONOFFPin, OUTPUT); // Configure la broche ONOFFPin en sortie
   pinMode(Bp2Pin, INPUT_PULLUP); // Configure la broche Bp2Pin en entrée avec résistance de tirage interne
   pinMode(Bp1Pin, INPUT_PULLUP); // Configure la broche Bp1Pin en entrée avec résistance de tirage interne
   pinMode(Bp0Pin, INPUT_PULLUP); // Configure la broche Bp0Pin en entrée avec résistance de tirage interne
@@ -46,8 +50,9 @@ void setup() {
   lcd.begin(16, 2, LCD_5x8DOTS, Wire1);
   lcd.setCursor(0, 0);
   lcd.printf("Trieur de balles");
+  //config PWM
   ledcAttach(pwmPin, 25000, 11); // Configure le PWM à 1 kHz
-  ledcWrite(pwmPin, 2048/4); // Initialise le PWM à 25%
+  digitalWrite(ONOFFPin, 0); // Met la broche ONOFFPin à 0 pour désactiver le moteur
 }
 
 void loop() {
@@ -59,85 +64,29 @@ void loop() {
     }
 
     pot = analogRead(potPin); // Lit la valeur du potentiomètre
-    rapCyc = pot/4; // Calcule le rapport cyclique en fonction de la valeur du potentiomètre
-
 
     Bp2 = digitalRead(Bp2Pin); // Lit l'état du bouton Bp2
     Bp1 = digitalRead(Bp1Pin); // Lit l'état du bouton Bp1
     Bp0 = digitalRead(Bp0Pin); // Lit l'état du bouton Bp0
     if (Bp2 == 0) { // Si le bouton Bp2 est appuyé
-        sens = !sens; // Inverse le sens de rotation
-        delay(500); // Attends 500 ms pour éviter les rebonds du bouton
+        mot_on = !mot_on; // Inverse l'état du moteur (ON/OFF)
+        delay(500); // Ajoute un délai pour éviter les rebonds du bouton
     }
-    if (sens == 0) { // Si le sens est 0
-        digitalWrite(SensPin, 0); // Met la broche SensPin à 0
-    } else { // Sinon
-        digitalWrite(SensPin, 1); // Met la broche SensPin à 1
+    if (Bp1 == 0) { // Si le bouton Bp1 est appuyé
+        mot_sens = !mot_sens; // Définit le sens du moteur
+        delay(500); // Ajoute un délai pour éviter les rebonds du bouton
     }
-    ledcWrite(pwmPin, rapCyc); // Initialise le PWM à rzapCyc
+    if (Bp0 == 0) { // Si le bouton Bp0 est appuyé
+    }
+    
+    moteurONOFF(mot_on, mot_sens, pot*100/4095); // Contrôle l'état du moteur en fonction des boutons et du potentiomètre
     
 
     lcd.setCursor(0, 1); // Positionne le curseur sur la deuxième ligne de l'écran LCD
     lcd.printf("%1d %1d %1d vit : %4d", Bp2, Bp1, Bp0, pot);// Affiche la valeur du potentiomètre sur l'écran LCD
     Serial.printf("etat :  %d \n", Etat);
     Serial.printf("compteur :  %d \n", Position);
-
-switch (Etat)
-{
-    case 0: 
-    raz_balayeur();
-    delay(100);
-    Etat=4;
-    break;
-
-    case 1 :
-        aller(3);
-        delay(100);
-        Etat=0;
-        break;
-
-    case 2 :
-        aller(4);
-        delay(100);
-        Etat=0;
-        break;
-
-    case 3 : 
-        for(int i=1; i<=7; i++){
-            aller(i);
-            delay(200);
-        }
-        delay (100);
-
-        sens = !sens;
-        digitalWrite(SensPin, sens);
-        for(int i=1; i<=7; i++){
-            aller(i);
-            delay(200);
-        }
-        Etat=0;
-        break;
-
-    case 4:
-        Bp2 = digitalRead(Bp2Pin); // Lit l'état du bouton Bp2
-        Bp1 = digitalRead(Bp1Pin); // Lit l'état du bouton Bp1
-        Bp0 = digitalRead(Bp0Pin); // Lit l'état du bouton Bp0
-        if(Bp2==0){
-            Etat=1;
-        }
-        else if(Bp1==0){
-            Etat=2;
-        }
-        else if(Bp0==0){
-            Etat = 3;
-        }
-        break;
-
-    default:
-        break;
-    }
 }
-
 
 void raz_balayeur(){
     Serial.printf("raz \n");
@@ -178,4 +127,17 @@ void aller(int position){
     Serial.printf("aller ok \n");
 
     return;
+}
+
+//Fonction pour contrôler l'état du moteur
+void moteurONOFF(bool etat, bool sens, int vitesse){ // (On = 1, Off = 0), le sens de rotation (sens = 1 pour sens horaire, sens = 0 pour sens antihoraire) et la vitesse (vitesse = 0 à 100)
+    if (etat == true){
+        digitalWrite(ONOFFPin, 1);
+        ledcWrite(pwmPin, vitesse*2048/100);
+        digitalWrite(SensPin, sens);
+    }
+    else{
+        digitalWrite(ONOFFPin, 0);
+        ledcWrite(pwmPin, 0);
+    }
 }
