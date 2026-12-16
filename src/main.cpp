@@ -18,6 +18,7 @@ void vTaskPeriodique(void *pvParameters);
 void raz_balayeur();
 void aller(int position);
 void moteurONOFF(bool etat, bool sens, int vitesse);
+int zmdem();
 
 rgb_lcd lcd;
 
@@ -62,6 +63,7 @@ void setup()
     xTaskCreate(vTaskPeriodique, "Vitesse", 8192, NULL, 2, NULL);
 
     digitalWrite(OUTpin, 0); // Met la broche OUTpin à 0 pour désactiver la sortie
+    Serial.printf("zone morte : %d \n", zmdem());
 }
 
 void loop()
@@ -98,7 +100,7 @@ void loop()
 
     lcd.setCursor(0, 1);                                     // Positionne le curseur sur la deuxième ligne de l'écran LCD
     lcd.printf("%1d %1d %1d vit:%.1f    ", Bp2, Bp1, Bp0, vitesse_filtre); // Affiche la valeur du potentiomètre sur l'écran LCD
-    //Serial.printf("etat :  %d \n", Etat);
+    //Serial.printf("pot :  %d \n", pot * 100 / 4095);
     //Serial.printf("compteur :  %d \n", Position);
 }
 
@@ -184,10 +186,21 @@ void vTaskPeriodique(void *pvParameters)
         float alpha = 0.9; // Coefficient de filtrage (0 < alpha < 1)
         float vitesseTrMin = delta * 60.0f * 1000.0f / (420.0f * 20.0f);
         vitesse_filtre = alpha * vitesse_filtre + (1.0f - alpha) * vitesseTrMin;
-        Serial.printf("vitesse : %.1f tr/min\n", vitesseTrMin);
+        //Serial.printf("vitesse : %.1f tr/min\n", vitesseTrMin);
         compteur2 = compteur;
         // Endort la tache jusqu'a la prochaine echeance.
         // La periode est ici de 20 ms (50 Hz).
         vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(20));
     }
+}
+
+int zmdem(){
+    int vitesse = 10;
+    moteurONOFF(1, 1, vitesse);
+    while ((vitesse_filtre < 0.2) && (vitesse > -0.2)){
+        vitesse += 1;
+        moteurONOFF(1, 1, vitesse);
+        delay(50);
+    }
+    return vitesse;
 }
