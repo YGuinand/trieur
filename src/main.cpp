@@ -33,6 +33,7 @@ ESP32Encoder encoder;
 long Position = 0;
 bool out = 0;
 int compteur = 0, compteur2 = 0;
+float vitesse_filtre = 0.0;
 void setup()
 {
     Serial.begin(115200);
@@ -96,7 +97,7 @@ void loop()
     moteurONOFF(mot_on, mot_sens, pot * 100 / 4095); // Contrôle l'état du moteur en fonction des boutons et du potentiomètre
 
     lcd.setCursor(0, 1);                                     // Positionne le curseur sur la deuxième ligne de l'écran LCD
-    lcd.printf("%1d %1d %1d vit : %4d", Bp2, Bp1, Bp0, pot); // Affiche la valeur du potentiomètre sur l'écran LCD
+    lcd.printf("%1d %1d %1d vit:%.1f    ", Bp2, Bp1, Bp0, vitesse_filtre); // Affiche la valeur du potentiomètre sur l'écran LCD
     //Serial.printf("etat :  %d \n", Etat);
     //Serial.printf("compteur :  %d \n", Position);
 }
@@ -180,7 +181,9 @@ void vTaskPeriodique(void *pvParameters)
         // ---- travail periodique : mesure, calcul, commande ----
         compteur = encoder.getCount();
         int delta = compteur - compteur2;
+        float alpha = 0.001; // Coefficient de filtrage (0 < alpha < 1)
         float vitesseTrMin = delta * 60.0f * 1000.0f / (420.0f * 20.0f);
+        vitesse_filtre = alpha * vitesse_filtre + (1.0f - alpha) * vitesseTrMin;
         Serial.printf("vitesse : %.1f tr/min\n", vitesseTrMin);
         compteur2 = compteur;
         // Endort la tache jusqu'a la prochaine echeance.
