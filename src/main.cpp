@@ -181,7 +181,7 @@ void vTaskPeriodique(void *pvParameters)
         // ---- travail periodique : mesure, calcul, commande ----
         compteur = encoder.getCount();
         int delta = compteur - compteur2;
-        float alpha = 0.001; // Coefficient de filtrage (0 < alpha < 1)
+        float alpha = 0.9; // Coefficient de filtrage (0 < alpha < 1)
         float vitesseTrMin = delta * 60.0f * 1000.0f / (420.0f * 20.0f);
         vitesse_filtre = alpha * vitesse_filtre + (1.0f - alpha) * vitesseTrMin;
         Serial.printf("vitesse : %.1f tr/min\n", vitesseTrMin);
